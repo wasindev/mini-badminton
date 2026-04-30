@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>สุ่มคู่แบดมินตัน (ระบบคิวเป็นธรรม)</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f0f2f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 450px;
+      text-align: center;
+    }
+
+    h2 {
+      color: #1a73e8;
+      margin: 0 0 10px 0;
+    }
+
+    /* ตารางนับรอบ */
+    .stat-table {
+      width: 100%;
+      margin-bottom: 15px;
+      border-collapse: collapse;
+      font-size: 12px;
+      background: #fffde7;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .stat-table th,
+    .stat-table td {
+      border: 1px solid #ffe57f;
+      padding: 5px;
+    }
+
+    .stat-table th {
+      background: #fff9c4;
+    }
+
+    .court {
+      border: 3px solid #34a853;
+      border-radius: 10px;
+      padding: 15px;
+      margin: 15px 0;
+      background-color: #e6f4ea;
+    }
+
+    .team {
+      display: flex;
+      justify-content: space-around;
+      margin: 10px 0;
+    }
+
+    .player-box {
+      background: #fff;
+      padding: 10px;
+      border-radius: 5px;
+      border: 1px solid #ddd;
+      width: 45%;
+      font-weight: bold;
+      min-height: 20px;
+    }
+
+    .vs {
+      font-weight: bold;
+      color: #d93025;
+      margin: 5px 0;
+    }
+
+    button {
+      background-color: #1a73e8;
+      color: white;
+      border: none;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      width: 100%;
+      margin-bottom: 8px;
+    }
+
+    .btn-clear {
+      background-color: #999;
+      font-size: 13px;
+      padding: 8px;
+    }
+
+    .history {
+      margin-top: 20px;
+      text-align: left;
+      width: 100%;
+    }
+
+    .history-list {
+      max-height: 250px;
+      overflow-y: auto;
+      border-top: 1px solid #eee;
+    }
+
+    .history-item {
+      border-bottom: 1px solid #eee;
+      padding: 8px 0;
+      font-size: 13px;
+      color: #444;
+    }
+
+    .highlight {
+      color: #1a73e8;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <h2>🏸 สุ่มคู่แบด (ระบบคิว)</h2>
+
+    <table class="stat-table" id="stat-table">
+      <thead>
+        <tr>
+          <th>ชื่อ</th>
+          <th>เกมที่เล่น</th>
+          <th>ชื่อ</th>
+          <th>เกมที่เล่น</th>
+        </tr>
+      </thead>
+      <tbody id="stat-body"></tbody>
+    </table>
+
+    <div class="court">
+      <div class="team">
+        <div class="player-box" id="p1">-</div>
+        <div class="player-box" id="p2">-</div>
+      </div>
+      <div class="vs">VS</div>
+      <div class="team">
+        <div class="player-box" id="p3">-</div>
+        <div class="player-box" id="p4">-</div>
+      </div>
+    </div>
+
+    <button onclick="randomMatch()">สุ่มเกมต่อไป (จัดคิวให้) 🎲</button>
+    <button class="btn-clear" onclick="clearHistory()">ล้างข้อมูล/เริ่มใหม่</button>
+
+    <div class="history">
+      <strong>ประวัติการแข่ง:</strong>
+      <div id="history-list" class="history-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const players = ["ตั้ม", "อาม", "ฤทัย", "เบ้น", "อาร์ต", "มิ๊ก", "เพื่อนพี่อาร์ต", "พี่เปา"];
+    let historyData = JSON.parse(localStorage.getItem('badmintonHistoryV2')) || [];
+
+    window.onload = () => {
+      renderStats();
+      renderHistory();
+    };
+
+    function randomMatch () {
+      // 1. นับจำนวนเกมของทุกคน
+      let playCount = {};
+      players.forEach(p => playCount[p] = 0);
+      historyData.forEach(match => {
+        playCount[match.p1]++; playCount[match.p2]++;
+        playCount[match.p3]++; playCount[match.p4]++;
+      });
+
+      // 2. เลือก 4 คนที่เล่นน้อยที่สุด
+      // ถ้าเล่นเท่ากัน ให้สุ่มลำดับ (Shuffle) เพื่อไม่ให้หน้าเดิมซ้ำซาก
+      let sortedPlayers = [...players].sort((a, b) => {
+        if (playCount[a] !== playCount[b]) {
+          return playCount[a] - playCount[b];
+        }
+        return Math.random() - 0.5;
+      });
+
+      let selected = sortedPlayers.slice(0, 4); // 4 คนที่ได้เล่น
+
+      // 3. จัดคู่จาก 4 คนนี้ โดยเช็คไม่ให้ซ้ำคู่เดิมจากเกมล่าสุด
+      let lastPairs = [];
+      if (historyData.length > 0) {
+        const last = historyData[0];
+        lastPairs = [
+          [last.p1, last.p2].sort().join("-"),
+          [last.p3, last.p4].sort().join("-")
+        ];
+      }
+
+      let p1, p2, p3, p4;
+      let found = false;
+
+      // ลองสลับตำแหน่งใน 4 คนที่เลือกมา เพื่อหาคู่ที่ไม่ซ้ำเดิม
+      for (let i = 0; i < 10; i++) {
+        selected.sort(() => Math.random() - 0.5);
+        let pair1 = [selected[0], selected[1]].sort().join("-");
+        let pair2 = [selected[2], selected[3]].sort().join("-");
+
+        if (!lastPairs.includes(pair1) && !lastPairs.includes(pair2)) {
+          p1 = selected[0]; p2 = selected[1];
+          p3 = selected[2]; p4 = selected[3];
+          found = true;
+          break;
+        }
+      }
+
+      // กรณีหาไม่ได้จริงๆ (โอกาสน้อยมาก) ให้ใช้ค่าล่าสุด
+      if (!found) {
+        p1 = selected[0]; p2 = selected[1]; p3 = selected[2]; p4 = selected[3];
+      }
+
+      const newMatch = {
+        p1, p2, p3, p4,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+
+      historyData.unshift(newMatch);
+      localStorage.setItem('badmintonHistoryV2', JSON.stringify(historyData));
+
+      renderStats();
+      renderHistory();
+    }
+
+    function renderStats () {
+      let playCount = {};
+      players.forEach(p => playCount[p] = 0);
+      historyData.forEach(match => {
+        playCount[match.p1]++; playCount[match.p2]++;
+        playCount[match.p3]++; playCount[match.p4]++;
+      });
+
+      const tbody = document.getElementById('stat-body');
+      tbody.innerHTML = '';
+      for (let i = 0; i < players.length; i += 2) {
+        const row = `<tr>
+                <td>${players[i]}</td><td>${playCount[players[i]]}</td>
+                <td>${players[i + 1] || ''}</td><td>${players[i + 1] ? playCount[players[i + 1]] : ''}</td>
+            </tr>`;
+        tbody.innerHTML += row;
+      }
+    }
+
+    function renderHistory () {
+      const listDiv = document.getElementById('history-list');
+      listDiv.innerHTML = '';
+
+      if (historyData.length > 0) {
+        const m = historyData[0];
+        document.getElementById('p1').innerText = m.p1;
+        document.getElementById('p2').innerText = m.p2;
+        document.getElementById('p3').innerText = m.p3;
+        document.getElementById('p4').innerText = m.p4;
+      }
+
+      historyData.forEach((m, index) => {
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        item.innerHTML = `<b>เกมที่ ${historyData.length - index}:</b> [${m.p1}, ${m.p2}] 🆚 [${m.p3}, ${m.p4}] <small>(${m.time})</small>`;
+        listDiv.appendChild(item);
+      });
+    }
+
+    function clearHistory () {
+      if (confirm("ล้างข้อมูลทั้งหมดเพื่อเริ่มรอบใหม่?")) {
+        localStorage.removeItem('badmintonHistoryV2');
+        historyData = [];
+        location.reload();
+      }
+    }
+  </script>
+
+</body>
+
+</html>
